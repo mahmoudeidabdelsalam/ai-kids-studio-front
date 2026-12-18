@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { assetUrl } from '@/lib/assets';
 import { motionKind } from '@/lib/motion';
 import { cn } from '@/lib/utils';
+import { SvgBackground } from './svg-background';
 import type { Background, Character, Scene } from '@/types/studio';
 import { CharacterView } from './character-view';
 import { Model3DLazy } from './model-3d-lazy';
@@ -49,7 +50,9 @@ export function SceneStage({ scene, characters, backgrounds, elapsed, playing, c
         className="absolute inset-0 transition-transform duration-700"
         style={{ transform: `scale(${zoom})`, transformOrigin: camera?.type === 'close' ? '50% 70%' : '50% 60%' }}
       >
-        {background?.kind === 'image' && background.attachment_url ? (
+        {background?.kind === 'svg' && background.attachment_url ? (
+          <SvgBackground url={background.attachment_url} paused={!playing} className="absolute inset-0" />
+        ) : background?.kind === 'image' && background.attachment_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={assetUrl(background.attachment_url)} alt={background.name} className="absolute inset-0 h-full w-full object-cover" />
         ) : background?.kind === 'model' && background.attachment_url ? (

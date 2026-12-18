@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, Plus, Trash2, Edit2, Zap, User, Eye, Upload, Wand2 } from 'lucide-react';
+import { Users, Plus, Trash2, Edit2, Zap, User, Eye, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,8 +10,6 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageLoading } from '@/components/ui/loading';
 import { Modal } from '@/components/ui/modal';
 import { CharacterView } from '@/components/studio/character-view';
-import { SvgConvertDialog } from '@/components/studio/svg-convert-dialog';
-import { useHealth } from '@/lib/hooks';
 import { motionKind } from '@/lib/motion';
 import { uploadAsset } from '@/lib/upload';
 import type { ApiList, Character } from '@/types/studio';
@@ -131,8 +129,6 @@ function CharacterForm({ initial, onSave, onCancel }: {
   const [svgId, setSvgId] = useState(initial?.svg_attachment_id ?? 0);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  const [convertOpen, setConvertOpen] = useState(false);
-  const { data: health } = useHealth();
 
   const onModelFile = async (file: File) => {
     setUploading(true);
@@ -207,27 +203,15 @@ function CharacterForm({ initial, onSave, onCancel }: {
           </label>
           {modelId > 0 && <span className="text-xs text-emerald-300">{modelName || `ملف #${modelId}`}</span>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" icon={<Wand2 className="h-4 w-4" />} onClick={() => setConvertOpen(true)}>
-            تحويل صورة إلى SVG ثنائي الأبعاد
-          </Button>
-          {svgId > 0 && (
-            <>
-              <span className="text-xs text-emerald-300">SVG مُعتمد #{svgId}</span>
-              <button type="button" onClick={() => setSvgId(0)} className="text-xs text-slate-400 underline hover:text-red-300">إزالة</button>
-            </>
-          )}
-        </div>
+        {svgId > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-emerald-300">SVG ثنائي الأبعاد #{svgId}</span>
+            <button type="button" onClick={() => setSvgId(0)} className="text-xs text-slate-400 underline hover:text-red-300">إزالة</button>
+          </div>
+        )}
         {uploadError && <p role="alert" className="text-xs text-red-300">{uploadError}</p>}
-        <p className="text-xs text-slate-500">إذا وُجد SVG معتمد يُستخدم كعروسة 2D، وإلا يُستخدم نموذج الـ 3D.</p>
+        <p className="text-xs text-slate-500">الشخصيات تُرفع كنموذج 3D. تحويل Unlimited-SVG مخصص للخلفيات فقط.</p>
       </div>
-      <SvgConvertDialog
-        open={convertOpen}
-        onClose={() => setConvertOpen(false)}
-        target="character"
-        configured={health?.data?.svg_converter_configured}
-        onAccept={asset => setSvgId(asset.id)}
-      />
       <div className="flex gap-3 pt-2">
         <Button
           disabled={uploading || !form.name.trim()}
