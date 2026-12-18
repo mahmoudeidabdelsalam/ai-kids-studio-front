@@ -2,16 +2,17 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Image as ImageIcon, Plus, Trash2, Edit2, Box, Upload, Wand2 } from 'lucide-react';
+import { Image as ImageIcon, Plus, Trash2, Edit2, Box, Upload, Wand2, Loader2, AlertTriangle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageLoading } from '@/components/ui/loading';
 import { Modal } from '@/components/ui/modal';
-import { SvgConvertDialog } from '@/components/studio/svg-convert-dialog';
+import { SvgBackground } from '@/components/studio/svg-background';
 import { useHealth } from '@/lib/hooks';
 import { uploadAsset } from '@/lib/upload';
+import { convertImageToSvg } from '@/lib/convert-to-svg';
 import type { ApiList, Background } from '@/types/studio';
 
 function BackgroundCard({ bg, onEdit, onDelete }: { bg: Background; onEdit: () => void; onDelete: () => void }) {
@@ -45,6 +46,7 @@ function BackgroundCard({ bg, onEdit, onDelete }: { bg: Background; onEdit: () =
       <div className="flex gap-2 flex-wrap">
         {bg.kind === 'model' && <Badge variant="purple" className="flex items-center gap-1"><Box className="w-3 h-3" /> نموذج 3D</Badge>}
         {bg.kind === 'image' && <Badge variant="info">صورة</Badge>}
+        {bg.kind === 'svg' && <Badge variant="success" className="flex items-center gap-1"><Wand2 className="w-3 h-3" /> SVG متحرك</Badge>}
         {bg.tags.map(t => <Badge key={t}>{t}</Badge>)}
       </div>
     </Card>
@@ -63,24 +65,60 @@ function BackgroundForm({ initial, onSave, onCancel }: {
   });
   const [attachmentId, setAttachmentId] = useState(initial?.attachment_id ?? 0);
   const [thumb, setThumb] = useState(initial?.thumbnail_url ?? '');
-  const [uploading, setUploading] = useState(false);
+  const [isSvg, setIsSvg] = useState(initial?.kind === 'svg');
+  const [busy, setBusy] = useState('');
   const [uploadError, setUploadError] = useState('');
-  const [convertOpen, setConvertOpen] = useState(false);
+  const [notice, setNotice] = useState('');
   const { data: health } = useHealth();
 
+  const RASTER = /\.(png|jpe?g|webp)$/i;
+
   const onFile = async (file: File) => {
-    setUploading(true);
+    setBusy('جاري الرفع…');
     setUploadError('');
+    setNotice('');
     try {
+      // Raster image → Unlimited-SVG → animated SVG background.
+      if (RASTER.test(file.name) && health?.data?.svg_converter_configured !== false) {
+        let fallbackShown = false;
+        try {
+          const svg = await convertImageToSvg(file, {
+            onUploaded: (src) => {
+              // The original is already saved; keep it as the fallback while converting.
+              setAttachmentId(src.id);
+              setThumb(src.thumbnail_url);
+              setIsSvg(false);
+              fallbackShown = true;
+            },
+            onStage: (stage, waited) =>
+              setBusy(
+                stage === 'uploading' ? 'جاري رفع الصورة…'
+                  : stage === 'queued' ? (waited >= 60 ? `المهمة في الانتظار منذ ${waited} ث — تأكد أن WP-Cron يعمل` : 'المهمة في قائمة الانتظار…')
+                  : 'يتم تحويل الصورة إلى SVG… قد يستغرق عدة دقائق',
+              ),
+          });
+          setAttachmentId(svg.id);
+          setThumb(svg.url);
+          setIsSvg(true);
+          setNotice('تم تحويل الصورة إلى SVG وستتحرك الخلفية في المعاينة.');
+        } catch (e) {
+          if (!fallbackShown) throw e;
+          setNotice(`تعذّر التحويل إلى SVG (${e instanceof Error ? e.message : 'خطأ'}). تم حفظ الصورة كخلفية ثابتة.`);
+        }
+        return;
+      }
       const asset = await uploadAsset(file);
       setAttachmentId(asset.id);
       setThumb(asset.kind === 'model' ? '' : asset.thumbnail_url);
+      setIsSvg(asset.kind === 'svg');
+      if (RASTER.test(file.name)) setNotice('خدمة Unlimited-SVG غير مفعّلة، فتم حفظ الصورة كخلفية ثابتة.');
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : 'فشل الرفع');
     } finally {
-      setUploading(false);
+      setBusy('');
     }
   };
+  const uploading = busy !== '';
 
   return (
     <div className="space-y-4">
@@ -114,14 +152,16 @@ function BackgroundForm({ initial, onSave, onCancel }: {
       </div>
       <div className="space-y-3 rounded-xl bg-white/5 p-3">
         <p className="text-sm font-medium text-slate-300">ملف الخلفية</p>
-        {thumb && (
+        {isSvg && thumb ? (
+          <SvgBackground url={thumb} className="h-32 w-full rounded-lg" />
+        ) : thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} alt="معاينة الخلفية" className="h-28 w-full rounded-lg object-cover" />
-        )}
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">
-            <Upload className="h-4 w-4" />
-            {uploading ? 'جاري الرفع…' : 'رفع صورة / SVG / نموذج GLB'}
+          <label className={`inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs text-white ${uploading ? 'opacity-60' : 'cursor-pointer hover:bg-white/20'}`}>
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {uploading ? busy : 'رفع صورة (تتحوّل إلى SVG متحرك) / SVG / GLB'}
             <input
               type="file"
               accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.glb,.gltf"
@@ -130,20 +170,11 @@ function BackgroundForm({ initial, onSave, onCancel }: {
               onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }}
             />
           </label>
-          <Button type="button" variant="outline" size="sm" icon={<Wand2 className="h-4 w-4" />} onClick={() => setConvertOpen(true)}>
-            تحويل صورة إلى SVG
-          </Button>
-          {attachmentId > 0 && <span className="text-xs text-emerald-300">ملف #{attachmentId}</span>}
+          {attachmentId > 0 && <span className="text-xs text-emerald-300">{isSvg ? 'SVG متحرك' : 'ملف'} #{attachmentId}</span>}
         </div>
+        {notice && <p className="flex items-start gap-1.5 text-xs text-slate-300"><Wand2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300" />{notice}</p>}
         {uploadError && <p role="alert" className="text-xs text-red-300">{uploadError}</p>}
       </div>
-      <SvgConvertDialog
-        open={convertOpen}
-        onClose={() => setConvertOpen(false)}
-        target="background"
-        configured={health?.data?.svg_converter_configured}
-        onAccept={asset => { setAttachmentId(asset.id); setThumb(asset.url); }}
-      />
       <div className="flex gap-3 pt-2">
         <Button
           disabled={uploading || !form.name.trim()}

@@ -30,7 +30,7 @@ export interface Background {
   description: string;
   attachment_id: number;
   attachment_url: string;
-  kind: 'image' | 'model' | '';
+  kind: 'image' | 'svg' | 'model' | '';
   thumbnail_url: string;
   tags: string[];
   camera_default: CameraSettings;
