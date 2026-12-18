@@ -9,6 +9,12 @@ export interface Character {
   description: string;
   model_attachment_id: number;
   model_url: string;
+  model_mime: string;
+  /** Sanitized SVG for 2D puppets (0 / '' when none). */
+  svg_attachment_id: number;
+  svg_url: string;
+  /** 2d = SVG puppet, 3d = GLB/glTF, image = still picture, none = nothing uploaded. */
+  render_mode: 'none' | 'image' | '2d' | '3d';
   thumbnail_url: string;
   accent_color: string;
   tags: string[];
@@ -154,5 +160,31 @@ export interface HealthResponse {
     time: string;
     ai_configured: boolean;
     render_worker_configured: boolean;
+    svg_converter_configured?: boolean;
+  };
+}
+
+export interface UploadedAsset {
+  id: number;
+  url: string;
+  mime: string;
+  kind: 'model' | 'image' | 'svg';
+  thumbnail_url: string;
+}
+
+export interface SvgJob {
+  id: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  source_attachment_id: number;
+  target: 'character' | 'background';
+  error: string;
+  created_at: string;
+  updated_at: string;
+  result: null | {
+    attachment_id: number;
+    url: string;
+    elements: number;
+    layers: string[];
+    bytes: number;
   };
 }

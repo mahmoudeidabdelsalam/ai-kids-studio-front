@@ -29,7 +29,8 @@ export interface WpResponse {
 export function wpRequest(
   method: string,
   path: string,
-  body?: string,
+  body?: string | Buffer,
+  contentType = 'application/json',
 ): Promise<WpResponse> {
   const url = new URL(`${AKS_BASE}${path}`);
   const isHttps = url.protocol === 'https:';
@@ -39,7 +40,10 @@ export function wpRequest(
     Authorization: authHeader(),
     Accept: 'application/json',
   };
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body) {
+    headers['Content-Type'] = contentType;
+    headers['Content-Length'] = String(Buffer.byteLength(body));
+  }
 
   return new Promise((resolve, reject) => {
     const req = transport.request(
@@ -65,6 +69,47 @@ export function wpRequest(
 
     req.on('error', reject);
     if (body) req.write(body);
+    req.end();
+  });
+}
+
+export interface WpBinaryResponse {
+  status: number;
+  body: Buffer;
+  contentType: string;
+}
+
+/**
+ * Fetch a PUBLIC file from the WordPress site (Media Library uploads).
+ * No credentials are sent. Only call this with a path that has already been
+ * validated against the uploads allow-list (see /api/asset).
+ */
+export function wpAssetRequest(sitePath: string): Promise<WpBinaryResponse> {
+  const url = new URL(`${WP_URL}${sitePath}`);
+  const isHttps = url.protocol === 'https:';
+  const transport = isHttps ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      {
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: 'GET',
+        rejectUnauthorized: process.env.NODE_ENV === 'production',
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode ?? 500,
+            body: Buffer.concat(chunks),
+            contentType: String(res.headers['content-type'] ?? 'application/octet-stream'),
+          }),
+        );
+      },
+    );
+    req.on('error', reject);
     req.end();
   });
 }
