@@ -55,6 +55,14 @@ export default function SettingsPage() {
                   <Badge variant="warning" className="flex items-center gap-1"><XCircle className="w-3 h-3" /> غير مُفعَّل (وضع احتياطي)</Badge>
                 )}
               </div>
+              <div className="flex items-center justify-between py-2 border-b border-white/5">
+                <span className="text-sm text-slate-400">تحويل الصور إلى SVG (Unlimited-SVG)</span>
+                {h.svg_converter_configured ? (
+                  <Badge variant="success" className="flex items-center gap-1"><CheckCircle className="w-3 h-3" /> مُفعَّل</Badge>
+                ) : (
+                  <Badge variant="default" className="flex items-center gap-1"><XCircle className="w-3 h-3" /> غير مُفعَّل</Badge>
+                )}
+              </div>
               <div className="flex items-center justify-between py-2">
                 <span className="text-sm text-slate-400">عامل التصيير</span>
                 {h.render_worker_configured ? (
@@ -86,6 +94,10 @@ export default function SettingsPage() {
           <div>
             <p className="font-semibold text-white mb-1">عامل التصيير (Blender + FFmpeg)</p>
             <p className="text-slate-400">أدخل رابط عامل التصيير الخارجي ورمز التوثيق. بدونه، يمكن إنشاء القصص ومعاينتها وتحريرها بشكل كامل.</p>
+          </div>
+          <div>
+            <p className="font-semibold text-white mb-1">تحويل الصور إلى SVG</p>
+            <p className="text-slate-400">اختياري. يحتاج نموذج Unlimited-SVG يعمل بـ vLLM على خادم به كرت NVIDIA ويعرض واجهة متوافقة مع OpenAI. أدخل رابطه في إعدادات الاستوديو؛ بدونه يبقى زر التحويل معطّلاً ولا يتم تحويل أي شيء.</p>
           </div>
           <div>
             <p className="font-semibold text-white mb-1">متغيرات البيئة</p>

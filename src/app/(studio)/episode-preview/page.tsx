@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageLoading } from '@/components/ui/loading';
+import { ScenePlayer } from '@/components/studio/scene-player';
 import { formatDuration } from '@/lib/utils';
 import type { ApiItem, Episode, Scene, ValidationIssue, RenderJob } from '@/types/studio';
 
@@ -168,6 +169,13 @@ function EpisodePreviewInner({ episodeId }: { episodeId: number }) {
               )}
             </div>
           </div>
+        </Card>
+      )}
+
+      {/* In-browser preview player */}
+      {scenes.length > 0 && (
+        <Card>
+          <ScenePlayer scenes={scenes} characters={episode.characters ?? []} backgrounds={episode.backgrounds ?? []} />
         </Card>
       )}
 

@@ -2,13 +2,16 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Image as ImageIcon, Plus, Trash2, Edit2, Box } from 'lucide-react';
+import { Image as ImageIcon, Plus, Trash2, Edit2, Box, Upload, Wand2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageLoading } from '@/components/ui/loading';
 import { Modal } from '@/components/ui/modal';
+import { SvgConvertDialog } from '@/components/studio/svg-convert-dialog';
+import { useHealth } from '@/lib/hooks';
+import { uploadAsset } from '@/lib/upload';
 import type { ApiList, Background } from '@/types/studio';
 
 function BackgroundCard({ bg, onEdit, onDelete }: { bg: Background; onEdit: () => void; onDelete: () => void }) {
@@ -58,6 +61,26 @@ function BackgroundForm({ initial, onSave, onCancel }: {
     description: initial?.description ?? '',
     tags: (initial?.tags ?? []).join(', '),
   });
+  const [attachmentId, setAttachmentId] = useState(initial?.attachment_id ?? 0);
+  const [thumb, setThumb] = useState(initial?.thumbnail_url ?? '');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [convertOpen, setConvertOpen] = useState(false);
+  const { data: health } = useHealth();
+
+  const onFile = async (file: File) => {
+    setUploading(true);
+    setUploadError('');
+    try {
+      const asset = await uploadAsset(file);
+      setAttachmentId(asset.id);
+      setThumb(asset.kind === 'model' ? '' : asset.thumbnail_url);
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : 'فشل الرفع');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -89,9 +112,43 @@ function BackgroundForm({ initial, onSave, onCancel }: {
           onChange={e => setForm(f => ({ ...f, tags: e.target.value }))}
         />
       </div>
-      <p className="text-xs text-slate-500">لرفع صورة أو نموذج GLB، استخدم مكتبة وسائط WordPress وأضف attachment_id لاحقاً.</p>
+      <div className="space-y-3 rounded-xl bg-white/5 p-3">
+        <p className="text-sm font-medium text-slate-300">ملف الخلفية</p>
+        {thumb && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumb} alt="معاينة الخلفية" className="h-28 w-full rounded-lg object-cover" />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">
+            <Upload className="h-4 w-4" />
+            {uploading ? 'جاري الرفع…' : 'رفع صورة / SVG / نموذج GLB'}
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.glb,.gltf"
+              className="hidden"
+              disabled={uploading}
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void onFile(f); }}
+            />
+          </label>
+          <Button type="button" variant="outline" size="sm" icon={<Wand2 className="h-4 w-4" />} onClick={() => setConvertOpen(true)}>
+            تحويل صورة إلى SVG
+          </Button>
+          {attachmentId > 0 && <span className="text-xs text-emerald-300">ملف #{attachmentId}</span>}
+        </div>
+        {uploadError && <p role="alert" className="text-xs text-red-300">{uploadError}</p>}
+      </div>
+      <SvgConvertDialog
+        open={convertOpen}
+        onClose={() => setConvertOpen(false)}
+        target="background"
+        configured={health?.data?.svg_converter_configured}
+        onAccept={asset => { setAttachmentId(asset.id); setThumb(asset.url); }}
+      />
       <div className="flex gap-3 pt-2">
-        <Button onClick={() => onSave({ ...form, tags: form.tags.split(',').map(t => t.trim()).filter(Boolean) })}>
+        <Button
+          disabled={uploading || !form.name.trim()}
+          onClick={() => onSave({ ...form, tags: form.tags.split(',').map(t => t.trim()).filter(Boolean), attachment_id: attachmentId })}
+        >
           {initial?.id ? 'حفظ التغييرات' : 'إضافة الخلفية'}
         </Button>
         <Button variant="ghost" onClick={onCancel}>إلغاء</Button>
